@@ -10,9 +10,11 @@ final class VoiceCapture {
     private var installed = false
     private var generation = UUID()
     private var ending = false
+    private var finalReady = false
     var transcript = ""
     var onText: ((String) -> Void)?
     var onFinish: ((String) -> Void)?
+    var onReady: (() -> Void)?
     var onError: ((String) -> Void)?
 
     func start(localOnly: Bool) {
@@ -21,7 +23,7 @@ final class VoiceCapture {
         SFSpeechRecognizer.requestAuthorization { [weak self] status in
             AVCaptureDevice.requestAccess(for: .audio) { allowed in
                 DispatchQueue.main.async {
-                    guard let self = self, self.generation == id else { return }
+                    guard let self = self, self.generation == id, !self.ending else { return }
                     guard status == .authorized, allowed else {
                         self.onError?("请在系统设置中允许麦克风与语音识别权限。"); return
                     }
@@ -60,9 +62,15 @@ final class VoiceCapture {
                 if let result = result {
                     self.transcript = result.bestTranscription.formattedString
                     self.onText?(self.transcript)
-                    if result.isFinal { self.finish(id); return }
+                    if result.isFinal {
+                        self.finalReady = true
+                        self.stopAudio()
+                        if self.ending { self.finish(id) } else { self.onReady?() }
+                        return
+                    }
                 }
                 if let error = error {
+                    if self.finalReady { return }
                     if self.ending && !self.transcript.isEmpty { self.finish(id) }
                     else { self.cancel(); self.onError?("识别失败：\(error.localizedDescription)") }
                 }
@@ -72,6 +80,7 @@ final class VoiceCapture {
     func stop() {
         let id = generation
         ending = true
+        if finalReady { finish(id); return }
         stopAudio()
         request?.endAudio()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
@@ -98,5 +107,6 @@ final class VoiceCapture {
         recognizer = nil
         transcript = ""
         ending = false
+        finalReady = false
     }
 }

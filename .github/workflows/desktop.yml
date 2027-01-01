@@ -39,4 +39,4 @@ jobs:
           tar xf "$(cat name)"
           export XDG_DATA_HOME="$PWD/data" XDG_CONFIG_HOME="$PWD/config" XDG_CACHE_HOME="$PWD/cache" XDG_STATE_HOME="$PWD/state"
           test "$(package/bin/opencode --version)" = 1.19.6
-          package/bin/opencode run --help | grep -e '--format' -e '--session' -e '--agent'
+          package/bin/opencode run --help 2>&1 | grep -e '--format' -e '--session' -e '--agent'

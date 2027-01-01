@@ -42,6 +42,7 @@ final class AssistantModel: ObservableObject {
         if let data = UserDefaults.standard.data(forKey: "settings-v1"), let saved = try? JSONDecoder().decode(Settings.self, from: data) { settings = saved }
         else { settings = Settings() }
         capture.onText = { [weak self] text in self?.prompt = text }
+        capture.onReady = { [weak self] in self?.state = "已识别，等待你再次按键发送" }
         capture.onError = { [weak self] text in
             self?.recording = false; self?.finalizing = false; self?.state = text; self?.hidePanel()
         }

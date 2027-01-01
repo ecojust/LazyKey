@@ -204,14 +204,25 @@ struct MainView: View {
 @main struct LazyKeyApp: App {
     @StateObject private var model = AssistantModel()
     var body: some Scene {
-        WindowGroup("LazyKey · 语音助手") { MainView(model: model) }.defaultSize(width: 960, height: 700)
+        WindowGroup("LazyKey · 语音助手", id: "main") { MainView(model: model) }.defaultSize(width: 960, height: 700)
         MenuBarExtra("LazyKey", systemImage: "waveform.circle.fill") {
-            Button(model.recording ? "结束录音并发送" : "开始语音") { model.toggleVoice() }
+            TrayMenu(model: model)
+        }
+    }
+}
+
+struct TrayMenu: View {
+    @ObservedObject var model: AssistantModel
+    @Environment(\.openWindow) private var openWindow
+    var body: some View {
+        Button(model.recording ? "结束录音并发送" : "开始语音") { model.toggleVoice() }
             Button("停止 / 取消") { model.stop() }
             Button("新建会话") { model.newSession() }
             Divider()
-            Button("显示 LazyKey") { model.showMain() }
+            Button("显示 LazyKey") {
+                if NSApp.windows.contains(where: { !($0 is NSPanel) && $0.isVisible && $0.canBecomeMain }) { model.showMain() }
+                else { openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) }
+            }
             Button("退出 LazyKey") { model.stop(); NSApp.terminate(nil) }
-        }
     }
 }
