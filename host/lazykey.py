@@ -42,6 +42,7 @@ MOD_APPLESCRIPT = {'cmd':'command down','ctrl':'control down',
                    'alt':'option down','shift':'shift down'}
 ID_RE = re.compile(r'^[A-Za-z0-9._:-]{1,100}$')
 BODY_LIMIT = 8192
+ACTION_TTL = 2.0
 
 def empty_bindings():
     return [{'label': f'K{i}', 'tap': {'type':'none'}, 'long': {'type':'none'}}
@@ -162,6 +163,7 @@ class Receiver:
         self.seen=OrderedDict()
         self.recent=[]
         self.device={}
+        self.last_event_key=None
         self.worker=threading.Thread(target=self._work,daemon=True)
         self.worker.start()
     def receive(self,data,token,peer):
@@ -189,19 +191,26 @@ class Receiver:
             self.recent.append(now)
             self.seen[key]=now
             self.device={'device':dev,'button':bid,'event':event,'label':label,'peer':peer,'time':time.time(),'result':'已接收'}
-            self.queue.put_nowait((dev,eid,action))
+            self.last_event_key=key
+            self.queue.put_nowait((key,action,now,token))
         return 200, {'ok':True}
     def _work(self):
         while True:
-            dev,eid,action=self.queue.get()
+            key,action,queued_at,token=self.queue.get()
             try:
-                result=self.executor(action,self.dry_run)
+                with self.store.lock:
+                    still_paired=hmac.compare_digest(token.encode('utf-8'),self.store.token.encode('utf-8'))
+                if not still_paired or time.monotonic()-queued_at>ACTION_TTL:
+                    result='已丢弃过期动作'
+                else:
+                    result=self.executor(action,self.dry_run)
             except (Exception,) as exc:
                 result='执行失败：'+type(exc).__name__
                 if isinstance(exc,RuntimeError): result+=' ('+str(exc)+')'
             with self.lock:
-                # worker is sequential; status is informational.
-                self.device['result']=result
+                # Do not attach earlier events' results to newer events.
+                if self.last_event_key==key:
+                    self.device['result']=result
             self.queue.task_done()
     def status(self):
         with self.lock: return dict(self.device)

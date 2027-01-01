@@ -3,6 +3,8 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from unittest.mock import patch
 
@@ -75,6 +77,28 @@ class Integration(unittest.TestCase):
         for action in ({'type':'shell','command':'echo no'},{'type':'shortcut','key':'not-a-key','mods':[]},{'type':'shortcut','key':'a','mods':['cmd','cmd']},{'type':'url','url':'file:///tmp/a'},{'type':'app','bundle':'-e'}):
             rows=self.store.snapshot();rows[0]['tap']=action
             self.assertEqual(400,self.configure(rows)[0]);self.assertEqual(old,self.store.snapshot())
+    def test_queue_expiry_and_token_rotation(self):
+        entered=threading.Event()
+        release=threading.Event()
+        def slow(action,dry):
+            entered.set()
+            release.wait(3)
+            self.executed.append(action)
+            return '完成'
+        self.receiver.executor=slow
+        self.assertEqual(200,self.send(self.event(id='first'))[0])
+        self.assertTrue(entered.wait(1))
+        self.assertEqual(200,self.send(self.event(id='second'))[0])
+        self.store.rotate()
+        release.set()
+        self.receiver.queue.join()
+        self.assertEqual(1,len(self.executed))
+        self.assertEqual('已丢弃过期动作',self.receiver.status()['result'])
+        with patch.object(lazykey,'ACTION_TTL',-1):
+            self.assertEqual(200,self.send(self.event(id='third'))[0])
+            self.receiver.queue.join()
+        self.assertEqual(1,len(self.executed))
+        self.assertEqual('已丢弃过期动作',self.receiver.status()['result'])
     def test_no_action_and_rate_limit(self):
         for i in range(12): self.assertEqual(200,self.send(self.event(id=f'e{i}'))[0])
         self.assertEqual(429,self.send(self.event(id='limit'))[0])
