@@ -42,7 +42,7 @@ python3 host/lazykey.py --dry-run
 
 每颗常开按钮一端接相应 GPIO，另一端接 GND；固件使用内部上拉。不连接 5V 到 GPIO。断电完成接线。
 
-按 [固件说明](firmware/README.md) 安装 PlatformIO、编译上传（或使用通过构建验证的合并镜像），然后运行 USB 配网脚本：
+按 [固件说明](firmware/README.md) 安装 PlatformIO、编译上传（或直接下载 [V0.1 合并烧录镜像](firmware/releases/v0.1/lazykey-esp32dev.bin)），然后运行 USB 配网脚本：
 
 ```sh
 cd firmware

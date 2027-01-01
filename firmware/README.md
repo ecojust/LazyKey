@@ -40,6 +40,13 @@ pio device monitor --port /dev/cu.usbserial-0001 -b 115200
 
 GitHub Actions 的 “ESP32 firmware” 工作流在 main/master 固件变更后及手动运行时编译并校验镜像。只有当该运行成功，才从 Actions 对应运行的 Artifacts 下载 `lazykey-esp32dev`（ZIP 内含 .bin 和校验值）；本地也可按以下步骤生成。
 
+已通过 [GitHub Actions 第 1 次构建](https://github.com/ecojust/LazyKey/actions/runs/53083166255) 的 V0.1 工厂镜像：
+
+- [lazykey-esp32dev.bin](releases/v0.1/lazykey-esp32dev.bin)（870,000 字节，0x0 烧录）
+- [SHA256SUMS](releases/v0.1/SHA256SUMS)
+
+如果下载预编译镜像，可跳过编译和合并阶段，按下面的 esptool 命令烧录，将路径改为 `releases/v0.1/lazykey-esp32dev.bin`。它已完成编译与校验，尚未实物烧录验证。
+
 源码构建成功后，在上文已激活的 PlatformIO 虚拟环境运行：
 
 ```sh
