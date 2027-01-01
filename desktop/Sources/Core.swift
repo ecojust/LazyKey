@@ -52,10 +52,19 @@ struct CodeEvent {
 enum CodeCommand {
     static func arguments(prompt: String, model: String, session: String?, build: Bool) -> [String] {
         var args = ["run", "--format", "json", "--agent", build ? "build" : "plan"]
-        if let session = session, !session.isEmpty { args += ["--session", session] }
-        if !model.isEmpty { args += ["--model", model] }
+        if let session = session, !session.isEmpty { args += ["--session=" + session] }
+        if !model.isEmpty { args += ["--model=" + model] }
         // The delimiter prevents the prompt from being parsed as CLI options.
         args += ["--", prompt]
         return args
+    }
+}
+
+enum LAN {
+    static func privateIPv4(_ ip: String) -> Bool {
+        let parts = ip.split(separator: ".", omittingEmptySubsequences: false)
+        let p = parts.compactMap { UInt8($0) }
+        guard parts.count == 4, p.count == 4, p.map({ String($0) }).joined(separator: ".") == ip else { return false }
+        return p[0] == 10 || (p[0] == 192 && p[1] == 168) || (p[0] == 172 && (16...31).contains(p[1]))
     }
 }

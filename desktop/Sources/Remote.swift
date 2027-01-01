@@ -7,21 +7,15 @@ final class RemoteControl {
     private var token = ""
     var onRequest: ((String, String) -> [String: String])?
     var onState: ((String) -> Void)?
-    static func privateIPv4(_ ip: String) -> Bool {
-        let parts = ip.split(separator: ".", omittingEmptySubsequences: false)
-        let p = parts.compactMap { UInt8($0) }
-        guard parts.count == 4, p.count == 4, p.map({ String($0) }).joined(separator: ".") == ip else { return false }
-        return p[0] == 10 || (p[0] == 192 && p[1] == 168) || (p[0] == 172 && (16...31).contains(p[1]))
-    }
     func start(address: String, token: String) throws {
-        guard Self.privateIPv4(address), token.count >= 24 else {
+        guard LAN.privateIPv4(address), token.count >= 24 else {
             throw NSError(domain: "LazyKey", code: 4, userInfo: [NSLocalizedDescriptionKey: "请输入 Mac 的私有局域网 IPv4 地址"])
         }
         stop()
         self.token = token
         let params = NWParameters.tcp
         params.requiredLocalEndpoint = .hostPort(host: NWEndpoint.Host(address), port: 8769)
-        let listener = try NWListener(using: params)
+        let listener = try NWListener(using: params, on: 8769)
         self.listener = listener
         listener.stateUpdateHandler = { [weak self, weak listener] state in
             DispatchQueue.main.async {

@@ -14,12 +14,13 @@ app="$PWD/dist/LazyKey.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Info.plist "$app/Contents/Info.plist"
+cp OpenCode-LICENSE.txt "$app/Contents/Resources/OpenCode-LICENSE.txt"
 cp "$build/package/bin/opencode" "$app/Contents/Resources/opencode"
 chmod +x "$app/Contents/Resources/opencode"
 # The bundled executable is real OpenCode, independent of any Homebrew installation.
 "$app/Contents/Resources/opencode" --version
 swiftc -swift-version 5 -target "$arch-apple-macos13.0" -O Sources/*.swift -o "$app/Contents/MacOS/LazyKey" -framework AppKit -framework SwiftUI -framework Speech -framework AVFoundation -framework Carbon -framework Network
-swiftc -swift-version 5 Sources/Core.swift Sources/Remote.swift Tests/main.swift -o "$build/tests" -framework Network
+swiftc -swift-version 5 Sources/Core.swift Tests/main.swift -o "$build/tests"
 "$build/tests"
 codesign --verify "$app/Contents/Resources/opencode" || codesign --force --sign - --preserve-metadata=entitlements "$app/Contents/Resources/opencode"
 codesign --force --sign - "$app"
