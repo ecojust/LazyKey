@@ -1,5 +1,7 @@
 # LazyKey V1 硬件设计
 
+更小的外壳见 [Compact Rev B](compact/README.md)（四键 64×84×33 mm 或六键 64×104×33 mm）。
+
 ![LazyKey V1 工程概念图](lazykey-v1-design.png)
 
 [可编辑 SVG 工程图](lazykey-v1-design.svg) · [OpenSCAD 参数化试装外壳](enclosure.scad) · [生成工程图脚本](make_drawings.py)
