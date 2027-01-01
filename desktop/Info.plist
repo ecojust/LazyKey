@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>LazyKey</string>
+<key>CFBundleIdentifier</key><string>com.ecojust.lazykey.desktop</string>
+<key>CFBundleName</key><string>LazyKey</string>
+<key>CFBundleDisplayName</key><string>LazyKey</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>0.1.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>NSMicrophoneUsageDescription</key><string>LazyKey 仅在你主动启动语音时录制麦克风指令。</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>LazyKey 将语音转换为你发送给 OpenCode 的指令。</string>
+<key>NSLocalNetworkUsageDescription</key><string>仅在你开启遥控功能后与同一网络手机连接。</string>
+<key>NSHighResolutionCapable</key><true/>
+</dict></plist>

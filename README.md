@@ -3,6 +3,10 @@
 **冬天不出被窝，也能控制电脑。**  
 基于 ESP32 的六键局域网快捷键遥控器。沿用 [PlayLink](https://github.com/ecojust/PlayLink) 现有硬件，按键功能由电脑上的网页配置，不需要为每个快捷键重新烧录。
 
+## 独立桌面助手（新）
+
+[LazyKey Desktop](desktop/README.md)：macOS 语音控制、内置 OpenCode、全局快捷键与可选手机遥控。无需 ESP32，原硬件版仍可独立使用。
+
 ![LazyKey V1 设备设计图](hardware/lazykey-v1-design.png)
 
 ## V1 设计
