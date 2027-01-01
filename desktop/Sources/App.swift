@@ -17,7 +17,7 @@ struct VoiceOverlay: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 Text(model.state).font(.headline).lineLimit(1)
-                Text(model.prompt.isEmpty ? "再按一次或点击完成" : model.prompt).font(.caption).foregroundStyle(secondary).lineLimit(2)
+                Text(model.prompt.isEmpty ? (model.continuousEnabled ? "说完停顿即可发送" : "再按一次或点击完成") : model.prompt).font(.caption).foregroundStyle(secondary).lineLimit(2)
             }
             Spacer()
             Button { model.toggleVoice() } label: { Image(systemName: "checkmark.circle.fill").font(.system(size: 22)) }.buttonStyle(.plain).disabled(model.finalizing)
@@ -89,7 +89,7 @@ struct MainView: View {
             }
             Spacer()
             HStack(spacing: 8) {
-                Circle().fill(model.running || model.recording ? accent : Color.green.opacity(0.8)).frame(width: 8, height: 8)
+                Circle().fill(model.continuousEnabled ? Color.orange : (model.running || model.recording ? accent : Color.green.opacity(0.8))).frame(width: 8, height: 8)
                 Text(model.state).font(.system(size: 12)).lineLimit(1)
             }.padding(10).background(card, in: Capsule()).frame(maxWidth: 240)
         }
@@ -103,8 +103,8 @@ struct MainView: View {
                         Text(model.settings.project.isEmpty ? "尚未选择项目" : model.settings.project).font(.system(size: 13, weight: .medium, design: .monospaced)).lineLimit(1).truncationMode(.middle)
                     }
                     Spacer()
-                    Button("选择目录") { model.selectProject() }.disabled(model.running || model.recording || model.finalizing)
-                    Picker("模式", selection: $model.build) { Text("规划").tag(false); Text("执行").tag(true) }.labelsHidden().frame(width: 100).disabled(model.running || model.recording || model.finalizing)
+                    Button("选择目录") { model.selectProject() }.disabled(model.continuousEnabled || model.running || model.recording || model.finalizing)
+                    Picker("模式", selection: $model.build) { Text("规划").tag(false); Text("执行").tag(true) }.labelsHidden().frame(width: 100).disabled(model.continuousEnabled || model.running || model.recording || model.finalizing)
                 }
             }
             Panel {
@@ -112,8 +112,8 @@ struct MainView: View {
                     HStack {
                         Text("会话").font(.headline)
                         Spacer()
-                        Button("新会话") { model.newSession() }.disabled(model.running)
-                        Button("停止") { model.stop() }.disabled(!model.running && !model.recording && !model.finalizing)
+                        Button("新会话") { model.newSession() }.disabled(model.continuousEnabled || model.running)
+                        Button("停止") { model.stop() }.disabled(!model.continuousEnabled && !model.running && !model.recording && !model.finalizing)
                     }
                     if model.messages.isEmpty {
                         VStack(spacing: 13) {
@@ -148,10 +148,16 @@ struct MainView: View {
                         }
                     }.buttonStyle(.plain).disabled(model.running || model.finalizing)
                     VStack(alignment: .leading, spacing: 5) {
-                        TextField("输入指令或录制语音…", text: $model.prompt).textFieldStyle(.plain).font(.system(size: 16)).onSubmit { model.send() }
-                        Text("Ctrl + Option + F\(model.settings.shortcuts.first(where: { $0.action == .voice })?.key ?? 8) · 按一次开始，再按一次发送 · 长按取消").font(.system(size: 10)).foregroundStyle(secondary)
+                        TextField("输入指令或录制语音…", text: $model.prompt).disabled(model.continuousEnabled).textFieldStyle(.plain).font(.system(size: 16)).onSubmit { model.send() }
+                        Text(model.continuousEnabled ? "持续聆听 · 说结束聆听或点击停止" : "Ctrl + Option + F\(model.settings.shortcuts.first(where: { $0.action == .voice })?.key ?? 8) · 按一次开始，再按一次发送 · 长按取消").font(.system(size: 10)).foregroundStyle(secondary)
                     }
-                    Button { model.send() } label: { Image(systemName: "arrow.up.circle.fill").font(.system(size: 32)).foregroundStyle(accent) }.buttonStyle(.plain).disabled(model.running || model.recording || model.finalizing)
+                    Button {
+                        model.toggleContinuous()
+                    } label: {
+                        Label(model.continuousEnabled ? "关闭聆听" : "持续聆听", systemImage: model.continuousEnabled ? "ear.badge.waveform" : "ear")
+                            .font(.system(size: 12, weight: .semibold))
+                    }.disabled(!model.continuousEnabled && (model.recording || model.running || model.finalizing))
+                    Button { model.send() } label: { Image(systemName: "arrow.up.circle.fill").font(.system(size: 32)).foregroundStyle(accent) }.buttonStyle(.plain).disabled(model.continuousEnabled || model.running || model.recording || model.finalizing)
                 }
             }
         }
@@ -165,6 +171,15 @@ struct MainView: View {
                         HStack { TextField("模型 provider/model（留空使用默认）", text: $model.settings.model).textFieldStyle(.roundedBorder); Button("复制登录命令") { model.copyLogin() } }
                         Toggle("在任务结束后播报结果", isOn: $model.settings.speak)
                         Toggle("仅在设备上识别中文语音（关闭后可能使用 Apple 服务）", isOn: $model.settings.localSpeechOnly)
+                        Divider()
+                        Text("持续聆听（默认关闭）").font(.headline)
+                        Text("唤醒和连续语音始终仅在本机识别；仅唤醒后的指令才会发送给 OpenCode。连续模式只使用规划，不自动执行。").font(.caption).foregroundStyle(secondary)
+                        HStack {
+                            TextField("唤醒词", text: Binding(get: { model.wakePhrase }, set: { model.settings.wakePhrase = $0 })).textFieldStyle(.roundedBorder).disabled(model.continuousEnabled)
+                            Button(model.continuousEnabled ? "关闭聆听" : "开启聆听") { model.toggleContinuous() }
+                                .disabled(!model.continuousEnabled && (model.recording || model.running || model.finalizing))
+                        }
+                        Text("停顿约 1.5 秒自动提交；播报时暂停麦克风；35 秒无后续指令返回等待唤醒。").font(.caption).foregroundStyle(secondary)
                     }
                 }
                 Panel {
@@ -205,7 +220,7 @@ struct MainView: View {
     @StateObject private var model = AssistantModel()
     var body: some Scene {
         WindowGroup("LazyKey · 语音助手", id: "main") { MainView(model: model) }.defaultSize(width: 960, height: 700)
-        MenuBarExtra("LazyKey", systemImage: "waveform.circle.fill") {
+        MenuBarExtra("LazyKey", systemImage: model.continuousEnabled ? "mic.circle.fill" : "waveform.circle.fill") {
             TrayMenu(model: model)
         }
     }
@@ -215,7 +230,8 @@ struct TrayMenu: View {
     @ObservedObject var model: AssistantModel
     @Environment(\.openWindow) private var openWindow
     var body: some View {
-        Button(model.recording ? "结束录音并发送" : "开始语音") { model.toggleVoice() }
+        Button(model.continuousEnabled ? "关闭持续聆听" : "开启持续聆听") { model.toggleContinuous() }
+        Button(model.recording ? "结束录音并发送" : "开始语音") { model.toggleVoice() }.disabled(model.continuousEnabled)
             Button("停止 / 取消") { model.stop() }
             Button("新建会话") { model.newSession() }
             Divider()

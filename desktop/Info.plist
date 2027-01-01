@@ -6,10 +6,10 @@
 <key>CFBundleName</key><string>LazyKey</string>
 <key>CFBundleDisplayName</key><string>LazyKey</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.1.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>0.2.0</string>
+<key>CFBundleVersion</key><string>2</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
-<key>NSMicrophoneUsageDescription</key><string>LazyKey 仅在你主动启动语音时录制麦克风指令。</string>
+<key>NSMicrophoneUsageDescription</key><string>LazyKey 在你主动录音或开启持续聆听后使用麦克风；持续聆听可随时关闭。</string>
 <key>NSSpeechRecognitionUsageDescription</key><string>LazyKey 将语音转换为你发送给 OpenCode 的指令。</string>
 <key>NSLocalNetworkUsageDescription</key><string>仅在你开启遥控功能后与同一网络手机连接。</string>
 <key>NSHighResolutionCapable</key><true/>

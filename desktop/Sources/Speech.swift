@@ -15,6 +15,9 @@ final class VoiceCapture {
     var onText: ((String) -> Void)?
     var onFinish: ((String) -> Void)?
     var onReady: (() -> Void)?
+    var onStarted: (() -> Void)?
+    var onActivity: (() -> Void)?
+    var onRecognitionError: ((String) -> Void)?
     var onError: ((String) -> Void)?
 
     func start(localOnly: Bool) {
@@ -48,8 +51,21 @@ final class VoiceCapture {
         guard format.sampleRate > 0, format.channelCount > 0 else {
             onError?("未检测到有效麦克风。"); cancel(); return
         }
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+        var lastMeter = Date.distantPast
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
             req.append(buffer)
+            let now = Date()
+            guard now.timeIntervalSince(lastMeter) >= 0.10 else { return }
+            lastMeter = now
+            guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
+            var sum: Float = 0
+            for i in 0..<Int(buffer.frameLength) { sum += samples[i] * samples[i] }
+            if sqrt(sum / Float(buffer.frameLength)) > 0.012 {
+                DispatchQueue.main.async {
+                    guard let self = self, self.generation == id else { return }
+                    self.onActivity?()
+                }
+            }
         }
         installed = true
         engine.prepare()
@@ -72,10 +88,11 @@ final class VoiceCapture {
                 if let error = error {
                     if self.finalReady { return }
                     if self.ending && !self.transcript.isEmpty { self.finish(id) }
-                    else { self.cancel(); self.onError?("识别失败：\(error.localizedDescription)") }
+                    else { self.cancel(); if let handler = self.onRecognitionError { handler(error.localizedDescription) } else { self.onError?("识别失败：\(error.localizedDescription)") } }
                 }
             }
         }
+        onStarted?()
     }
     func stop() {
         let id = generation

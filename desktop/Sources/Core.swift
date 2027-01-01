@@ -1,7 +1,7 @@
 import Foundation
 
 enum LazyAction: String, CaseIterable, Codable {
-    case voice, newSession, stop, preset, show
+    case voice, newSession, stop, preset, show, continuous
     var label: String {
         switch self {
         case .voice: return "语音录制 / 发送"
@@ -9,6 +9,7 @@ enum LazyAction: String, CaseIterable, Codable {
         case .stop: return "停止 / 取消"
         case .preset: return "发送预设指令"
         case .show: return "显示助手"
+        case .continuous: return "持续聆听 / 关闭"
         }
     }
 }
@@ -30,6 +31,7 @@ struct Settings: Codable {
     var speak = true
     var localSpeechOnly = true
     var shortcuts = Shortcut.defaults
+    var wakePhrase: String? = nil
 }
 enum Gesture {
     static func isLong(_ elapsed: TimeInterval) -> Bool { elapsed >= 0.65 }
@@ -66,5 +68,45 @@ enum LAN {
         let p = parts.compactMap { UInt8($0) }
         guard parts.count == 4, p.count == 4, p.map({ String($0) }).joined(separator: ".") == ip else { return false }
         return p[0] == 10 || (p[0] == 192 && p[1] == 168) || (p[0] == 172 && (16...31).contains(p[1]))
+    }
+}
+
+
+// All continuous-mode timing is deterministic and independently testable.
+enum ContinuousVoice {
+    static let defaultWake = "小懒小懒"
+    static let silence: TimeInterval = 1.45
+    static let followupTimeout: TimeInterval = 35
+    static let recognitionWindow: TimeInterval = 40
+    static let commandLimit: TimeInterval = 28
+
+    private static func significant(_ c: Character) -> Bool {
+        c.isLetter || c.isNumber
+    }
+    static func command(afterWake phrase: String, in text: String) -> String? {
+        let needle = Array(phrase.filter(significant).lowercased())
+        guard needle.count >= 2 else { return nil }
+        let indices = text.indices.filter { significant(text[$0]) }
+        let chars = indices.map { String(text[$0]).lowercased() }
+        let tokens = needle.map(String.init)
+        guard chars.count >= tokens.count else { return nil }
+        // Only the most recent actual wake phrase is treated as the trigger.
+        for start in (0...(chars.count - tokens.count)).reversed() {
+            if Array(chars[start..<(start + tokens.count)]) == tokens {
+                let end = text.index(after: indices[start + tokens.count - 1])
+                return clean(String(text[end...]))
+            }
+        }
+        return nil
+    }
+    static func clean(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+    }
+    static func ready(text: String, sinceSpeech: TimeInterval, sinceText: TimeInterval, elapsed: TimeInterval) -> Bool {
+        guard !clean(text).isEmpty else { return false }
+        return (sinceSpeech >= silence && sinceText >= silence) || elapsed >= commandLimit
+    }
+    static func sleepCommand(_ text: String) -> Bool {
+        ["结束聆听", "停止监听", "停止聆听", "再见小懒", "关闭聆听"].contains(clean(text))
     }
 }

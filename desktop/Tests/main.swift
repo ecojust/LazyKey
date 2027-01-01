@@ -21,3 +21,16 @@ check((try? JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(Setti
 
 check(!LAN.privateIPv4("192.foo.168.1.2") && !LAN.privateIPv4("192.168.001.2"), "exact IPv4 format")
 check(CodeCommand.arguments(prompt:"test",model:"--auto",session:nil,build:false).contains("--model=--auto"), "model cannot inject flags")
+
+check(ContinuousVoice.command(afterWake: "小懒小懒", in: "小懒小懒，检查项目进度") == "检查项目进度", "wake phrase removed")
+check(ContinuousVoice.command(afterWake: "小懒小懒", in: "小懒小懒") == "", "wake alone not submitted")
+check(ContinuousVoice.command(afterWake: "小懒小懒", in: "今天好冷") == nil, "ambient speech ignored")
+check(ContinuousVoice.command(afterWake: "Hey LazyKey", in: "嘿，HEY LazyKey，检查进度") == "检查进度", "case and spaces normalized")
+check(ContinuousVoice.command(afterWake: "", in: "检查进度") == nil, "empty wake rejected")
+check(!ContinuousVoice.ready(text: "检查", sinceSpeech: 1.0, sinceText: 4, elapsed: 2), "ongoing voice never submitted early")
+check(!ContinuousVoice.ready(text: "检查", sinceSpeech: 2, sinceText: 0.4, elapsed: 2), "unstable transcript not sent")
+check(ContinuousVoice.ready(text: "检查", sinceSpeech: 1.5, sinceText: 1.5, elapsed: 3), "silence triggers send")
+check(!ContinuousVoice.ready(text: " ", sinceSpeech: 10, sinceText: 10, elapsed: 30), "empty prompt never sent")
+check(ContinuousVoice.ready(text: "检查", sinceSpeech: 0.2, sinceText: 0.2, elapsed: 28), "bounded recording")
+check(ContinuousVoice.sleepCommand("结束聆听。") && !ContinuousVoice.sleepCommand("如何结束聆听"), "explicit stop phrase only")
+check((try? JSONDecoder().decode(Settings.self, from: Data("{\"project\":\"\",\"model\":\"\",\"preset\":\"\",\"speak\":true,\"localSpeechOnly\":true,\"shortcuts\":[]}".utf8)))?.wakePhrase == nil, "old settings remain compatible")
