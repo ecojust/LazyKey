@@ -20,6 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
 EVENTS = ('tap', 'long')
+BINDINGS = ('tap', 'tap2', 'long')
 MODS = {'cmd', 'ctrl', 'alt', 'shift'}
 SPECIAL_CODES = {'enter': 36, 'escape': 53, 'space': 49, 'tab': 48,
                  'backspace': 51, 'delete': 117, 'left': 123, 'right': 124,
@@ -45,7 +46,7 @@ BODY_LIMIT = 8192
 ACTION_TTL = 2.0
 
 def empty_bindings():
-    return [{'label': f'K{i}', 'tap': {'type':'none'}, 'long': {'type':'none'}}
+    return [{'label': f'K{i}', 'tap': {'type':'none'}, 'tap2': {'type':'none'}, 'long': {'type':'none'}}
             for i in range(1,7)]
 
 def validate_action(action):
@@ -87,7 +88,7 @@ def validate_bindings(rows):
         label=row.get('label')
         if not isinstance(label,str) or not label.strip() or len(label)>24 or any(ord(c)<32 for c in label):
             raise ValueError('标签须为 1–24 个字符')
-        result.append({'label': label.strip(), **{event:validate_action(row.get(event)) for event in EVENTS}})
+        result.append({'label': label.strip(), **{event:validate_action(row.get(event, {'type':'none'}) if event=='tap2' else row.get(event)) for event in BINDINGS}})
     return result
 
 def execute(action, dry_run=False):
@@ -117,30 +118,40 @@ class Store:
         self.path=Path(path)
         self.lock=threading.RLock()
         self.csrf=secrets.token_urlsafe(32)
+        self.revision=0
         if self.path.exists():
             data=json.loads(self.path.read_text(encoding='utf-8'))
             self.token=data['token']
             if not isinstance(self.token,str) or len(self.token)<32:
                 raise ValueError('配对令牌不合法')
             self.bindings=validate_bindings(data['bindings'])
+            self.key_count=data.get('keyCount',6)  # Preserve existing six-key installations.
+            if type(self.key_count)!=int or self.key_count not in (4,6):
+                raise ValueError('按键数量必须为 4 或 6')
             os.chmod(self.path,0o600)
         else:
             self.token=secrets.token_urlsafe(32)
             self.bindings=empty_bindings()
+            self.key_count=4
             self.save(self.bindings)
-    def save(self,rows):
+    def save(self,rows,key_count=None):
         rows=validate_bindings(rows)
         with self.lock:
+            key_count=self.key_count if key_count is None else key_count
+            if type(key_count)!=int or key_count not in (4,6):
+                raise ValueError('按键数量必须为 4 或 6')
             self.path.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
             temp=self.path.with_name(self.path.name+'.tmp')
             fd=os.open(temp,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600)
             with os.fdopen(fd,'w',encoding='utf-8') as f:
-                json.dump({'token':self.token,'bindings':rows},f,ensure_ascii=False,indent=2)
+                json.dump({'token':self.token,'bindings':rows,'keyCount':key_count},f,ensure_ascii=False,indent=2)
                 f.flush()
                 os.fsync(f.fileno())
             os.chmod(temp,0o600)
             os.replace(temp,self.path)
             self.bindings=rows
+            self.key_count=key_count
+            self.revision+=1
     def snapshot(self):
         with self.lock:
             return json.loads(json.dumps(self.bindings))
@@ -164,6 +175,8 @@ class Receiver:
         self.recent=[]
         self.device={}
         self.last_event_key=None
+        self.phase_revision=-1
+        self.next_second={}
         self.worker=threading.Thread(target=self._work,daemon=True)
         self.worker.start()
     def receive(self,data,token,peer):
@@ -175,8 +188,11 @@ class Receiver:
             dev, bid, event, eid=(data.get(k) for k in ('device','button','event','id'))
             if not isinstance(dev,str) or not ID_RE.fullmatch(dev) or type(bid)!=int or not 1<=bid<=6 or event not in EVENTS or not isinstance(eid,str) or not ID_RE.fullmatch(eid):
                 return 400, {'error':'消息字段无效'}
+            if bid>self.store.key_count:
+                return 200, {'ok':True,'disabled':True}
             row=self.store.bindings[bid-1]
-            action=dict(row[event])
+            actions={kind:dict(row[kind]) for kind in BINDINGS}
+            revision=self.store.revision
             label=row['label']
         now=time.monotonic()
         with self.lock:
@@ -192,25 +208,43 @@ class Receiver:
             self.seen[key]=now
             self.device={'device':dev,'button':bid,'event':event,'label':label,'peer':peer,'time':time.time(),'result':'已接收'}
             self.last_event_key=key
-            self.queue.put_nowait((key,action,now,token))
+            self.queue.put_nowait((key,bid,event,actions,now,token,revision))
         return 200, {'ok':True}
     def _work(self):
         while True:
-            key,action,queued_at,token=self.queue.get()
+            key,bid,event,actions,queued_at,token,revision=self.queue.get()
+            phase=None
+            next_phase=None
             try:
                 with self.store.lock:
-                    still_paired=hmac.compare_digest(token.encode('utf-8'),self.store.token.encode('utf-8'))
+                    still_paired=hmac.compare_digest(token.encode('utf-8'),self.store.token.encode('utf-8')) and bid<=self.store.key_count and revision==self.store.revision
                 if not still_paired or time.monotonic()-queued_at>ACTION_TTL:
                     result='已丢弃过期动作'
                 else:
-                    result=self.executor(action,self.dry_run)
+                    if self.phase_revision!=revision:
+                        self.next_second.clear()
+                        self.phase_revision=revision
+                    if event=='tap':
+                        alternating=actions['tap2']['type']!='none'
+                        second=alternating and self.next_second.get(bid,False)
+                        phase=2 if second else 1
+                        action=actions['tap2' if second else 'tap']
+                        result=self.executor(action,self.dry_run)
+                        # A failed action raises; never advance phase after failure.
+                        self.next_second[bid]=alternating and not second
+                        next_phase=2 if self.next_second[bid] else 1
+                    else:
+                        result=self.executor(actions['long'],self.dry_run)
             except (Exception,) as exc:
                 result='执行失败：'+type(exc).__name__
                 if isinstance(exc,RuntimeError): result+=' ('+str(exc)+')'
             with self.lock:
-                # Do not attach earlier events' results to newer events.
                 if self.last_event_key==key:
                     self.device['result']=result
+                    if phase is not None:
+                        self.device['phase']=phase
+                    if next_phase is not None:
+                        self.device['nextPhase']=next_phase
             self.queue.task_done()
     def status(self):
         with self.lock: return dict(self.device)
@@ -249,7 +283,7 @@ def make_handler(receiver,admin):
                 return self.reply(200,Path(__file__).with_name('index.html').read_bytes(),'text/html; charset=utf-8')
             if self.path=='/api/config':
                 with receiver.store.lock:
-                    return self.reply(200,{'bindings':receiver.store.snapshot(),'token':receiver.store.token,'csrf':receiver.store.csrf,'port':self.server.event_port,'addresses':lan_addresses(),'status':receiver.status(),'dryRun':receiver.dry_run})
+                    return self.reply(200,{'bindings':receiver.store.snapshot(),'keyCount':receiver.store.key_count,'token':receiver.store.token,'csrf':receiver.store.csrf,'port':self.server.event_port,'addresses':lan_addresses(),'status':receiver.status(),'dryRun':receiver.dry_run})
             if self.path=='/api/status':
                 return self.reply(200,receiver.status())
             return self.reply(404,{'error':'不存在'})
@@ -260,7 +294,7 @@ def make_handler(receiver,admin):
                 try:
                     data=self.body()
                     if self.path=='/api/config':
-                        receiver.store.save(data.get('bindings') if isinstance(data,dict) else None)
+                        receiver.store.save(data.get('bindings') if isinstance(data,dict) else None,data.get('keyCount') if isinstance(data,dict) else None)
                     elif self.path=='/api/rotate':
                         receiver.store.rotate()
                     else: return self.reply(404,{'error':'不存在'})

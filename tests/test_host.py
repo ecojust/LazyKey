@@ -56,6 +56,57 @@ class Integration(unittest.TestCase):
         self.assertEqual(200,self.send(self.event(event='long',id='next-2'))[0])
         self.receiver.queue.join()
         self.assertEqual([rows[0]['tap'],rows[0]['long']],self.executed)
+    def test_alternating_tap_and_long(self):
+        rows=self.store.snapshot()
+        rows[0]['tap']={'type':'shortcut','key':'f8','mods':[]}
+        rows[0]['tap2']={'type':'shortcut','key':'f9','mods':[]}
+        rows[0]['long']={'type':'shortcut','key':'escape','mods':[]}
+        self.assertEqual(200,self.configure(rows)[0])
+        for i,event in enumerate(('tap','long','tap','tap')):
+            self.assertEqual(200,self.send(self.event(event=event,id=f'alt-{i}'))[0])
+        self.receiver.queue.join()
+        self.assertEqual([rows[0]['tap'], rows[0]['long'], rows[0]['tap2'], rows[0]['tap']],self.executed)
+        self.assertEqual(2,self.receiver.status()['nextPhase'])
+        self.assertTrue(self.send(self.event(id='alt-3'))[1]['duplicate'])
+        self.assertEqual(200,self.configure(rows)[0])
+        self.assertEqual(200,self.send(self.event(id='reset'))[0])
+        self.receiver.queue.join()
+        self.assertEqual(rows[0]['tap'],self.executed[-1])
+    def test_same_tap_and_failure_does_not_advance(self):
+        rows=self.store.snapshot()
+        rows[0]['tap']={'type':'shortcut','key':'f8','mods':[]}
+        self.assertEqual(200,self.configure(rows)[0])
+        for i in range(2): self.assertEqual(200,self.send(self.event(id=f'repeat-{i}'))[0])
+        self.receiver.queue.join()
+        self.assertEqual([rows[0]['tap']]*2,self.executed)
+        rows[0]['tap2']={'type':'shortcut','key':'f9','mods':[]}
+        self.assertEqual(200,self.configure(rows)[0])
+        def fail(action,dry):
+            raise RuntimeError('example failure')
+        prev=self.receiver.executor
+        self.receiver.executor=fail
+        self.assertEqual(200,self.send(self.event(id='fail'))[0])
+        self.receiver.queue.join()
+        self.receiver.executor=prev
+        self.assertEqual(200,self.send(self.event(id='retry'))[0])
+        self.receiver.queue.join()
+        self.assertEqual(rows[0]['tap'],self.executed[-1])
+    def test_four_and_six_key_modes(self):
+        status,cfg=self.fetch(self.admin,'/api/config')
+        self.assertEqual(4,cfg['keyCount'])
+        rows=cfg['bindings']
+        rows[4]['tap']={'type':'shortcut','key':'enter','mods':[]}
+        headers={'X-LazyKey-CSRF':self.store.csrf}
+        self.assertEqual(200,self.fetch(self.admin,'/api/config',{'bindings':rows,'keyCount':4},headers)[0])
+        self.assertTrue(self.send(self.event(button=5))[1]['disabled'])
+        self.receiver.queue.join()
+        self.assertEqual([],self.executed)
+        self.assertEqual(200,self.fetch(self.admin,'/api/config',{'bindings':rows,'keyCount':6},headers)[0])
+        self.assertEqual(6,lazykey.Store(self.path).key_count)
+        self.assertEqual(200,self.send(self.event(button=5,id='six-mode'))[0])
+        self.receiver.queue.join()
+        self.assertEqual([rows[4]['tap']],self.executed)
+        self.assertEqual(400,self.fetch(self.admin,'/api/config',{'bindings':rows,'keyCount':5},headers)[0])
     def test_invalid_untrusted_payload(self):
         for event in [self.event(button=0),self.event(button=True),self.event(button=7),self.event(event='down'),self.event(id='bad id'),self.event(device='bad device')]:
             self.assertEqual(400,self.send(event)[0])

@@ -71,7 +71,7 @@ for idx,(label,w,h,positions,area) in enumerate([
     txt(x-29,y+h*z/2,f'{h}',16,'#75d8c3','end',600)
     # common aligned bottom annotation
     txt(cx,893,'基准 100%' if idx==0 else area,23,'#f2c27a' if idx==2 else '#a0c4ce','middle',700)
-    txt(cx,928,'12 个动作' if idx<2 else '8 个动作（短按 + 长按）',18,'#a8bdd0','middle')
+    txt(cx,928,'18 个动作' if idx<2 else '12 个动作（短按①/② + 长按）',18,'#a8bdd0','middle')
 txt(48,1000,'厚度保留 33 mm：M12 开关本体、端子与线束需要空间。顶端为透明投影示意，实物外壳不透明。',16,'#93aeba')
 txt(48,1027,'紧凑版本保留名义 15 mm 天线至按钮金属净距；USB、按钮螺母与天线仍需实物试装。',16,'#93aeba')
 add('</svg>')

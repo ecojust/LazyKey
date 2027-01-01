@@ -46,7 +46,7 @@
 <line x1="67.20000000000002" y1="866.4" x2="81.20000000000002" y2="866.4" stroke="#6aa7aa" stroke-width="1" stroke-dasharray=""/>
 <text x="68.20000000000002" y="583.2" font-family="Noto Sans CJK SC,sans-serif" font-size="16" fill="#75d8c3" text-anchor="end" font-weight="600">118</text>
 <text x="270" y="893" font-family="Noto Sans CJK SC,sans-serif" font-size="23" fill="#a0c4ce" text-anchor="middle" font-weight="700">基准 100%</text>
-<text x="270" y="928" font-family="Noto Sans CJK SC,sans-serif" font-size="18" fill="#a8bdd0" text-anchor="middle" font-weight="400">12 个动作</text>
+<text x="270" y="928" font-family="Noto Sans CJK SC,sans-serif" font-size="18" fill="#a8bdd0" text-anchor="middle" font-weight="400">18 个动作</text>
 <rect x="565" y="147" width="470" height="810" rx="20" fill="#142536" stroke="#31495d" stroke-width="1.5"/>
 <text x="800" y="200" font-family="Noto Sans CJK SC,sans-serif" font-size="28" fill="#eef5fc" text-anchor="middle" font-weight="700">紧凑六键</text>
 <text x="800" y="236" font-family="Noto Sans CJK SC,sans-serif" font-size="23" fill="#72d9c3" text-anchor="middle" font-weight="600">64 × 104 × 33 mm</text>
@@ -91,7 +91,7 @@
 <line x1="616.4" y1="799.2" x2="630.4" y2="799.2" stroke="#6aa7aa" stroke-width="1" stroke-dasharray=""/>
 <text x="617.4" y="549.6" font-family="Noto Sans CJK SC,sans-serif" font-size="16" fill="#75d8c3" text-anchor="end" font-weight="600">104</text>
 <text x="800" y="893" font-family="Noto Sans CJK SC,sans-serif" font-size="23" fill="#a0c4ce" text-anchor="middle" font-weight="700">−21.7% 投影面积</text>
-<text x="800" y="928" font-family="Noto Sans CJK SC,sans-serif" font-size="18" fill="#a8bdd0" text-anchor="middle" font-weight="400">12 个动作</text>
+<text x="800" y="928" font-family="Noto Sans CJK SC,sans-serif" font-size="18" fill="#a8bdd0" text-anchor="middle" font-weight="400">18 个动作</text>
 <rect x="1095" y="147" width="470" height="810" rx="20" fill="#142536" stroke="#31495d" stroke-width="1.5"/>
 <text x="1330" y="200" font-family="Noto Sans CJK SC,sans-serif" font-size="28" fill="#eef5fc" text-anchor="middle" font-weight="700">紧凑四键 · 推荐</text>
 <text x="1330" y="236" font-family="Noto Sans CJK SC,sans-serif" font-size="23" fill="#72d9c3" text-anchor="middle" font-weight="600">64 × 84 × 33 mm</text>
@@ -128,7 +128,7 @@
 <line x1="1146.4" y1="703.2" x2="1160.4" y2="703.2" stroke="#6aa7aa" stroke-width="1" stroke-dasharray=""/>
 <text x="1147.4" y="501.6" font-family="Noto Sans CJK SC,sans-serif" font-size="16" fill="#75d8c3" text-anchor="end" font-weight="600">84</text>
 <text x="1330" y="893" font-family="Noto Sans CJK SC,sans-serif" font-size="23" fill="#f2c27a" text-anchor="middle" font-weight="700">−36.7% 投影面积</text>
-<text x="1330" y="928" font-family="Noto Sans CJK SC,sans-serif" font-size="18" fill="#a8bdd0" text-anchor="middle" font-weight="400">8 个动作（短按 + 长按）</text>
+<text x="1330" y="928" font-family="Noto Sans CJK SC,sans-serif" font-size="18" fill="#a8bdd0" text-anchor="middle" font-weight="400">12 个动作（短按①/② + 长按）</text>
 <text x="48" y="1000" font-family="Noto Sans CJK SC,sans-serif" font-size="16" fill="#93aeba" text-anchor="start" font-weight="400">厚度保留 33 mm：M12 开关本体、端子与线束需要空间。顶端为透明投影示意，实物外壳不透明。</text>
 <text x="48" y="1027" font-family="Noto Sans CJK SC,sans-serif" font-size="16" fill="#93aeba" text-anchor="start" font-weight="400">紧凑版本保留名义 15 mm 天线至按钮金属净距；USB、按钮螺母与天线仍需实物试装。</text>
 </svg>
