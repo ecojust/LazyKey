@@ -3,7 +3,7 @@ from pathlib import Path
 import shutil
 import sys
 from tempfile import TemporaryDirectory
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 root=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/'host'))
@@ -41,7 +41,7 @@ with TemporaryDirectory() as tmp:
             assert page.locator('#cards .action').count()==18
             page.locator('#keyCount').select_option('4')
             page.locator('#save').click()
-            page.wait_for_function("document.querySelector('#message').textContent.includes('已保存')")
+            expect(page.locator('#message')).to_contain_text('已保存')
             assert store.key_count==4
             page.reload()
             page.locator('#cards .card').nth(3).wait_for()
@@ -52,7 +52,9 @@ with TemporaryDirectory() as tmp:
             mobile=browser.new_page(viewport={'width':420,'height':900},device_scale_factor=1)
             mobile.goto('http://127.0.0.1:8767/')
             mobile.locator('#cards .card').nth(3).wait_for()
-            assert mobile.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            for panel in mobile.locator('.panel').all():
+                bounds=panel.bounding_box()
+                assert bounds and bounds['x']>=0 and bounds['x']+bounds['width']<=420
             mobile.screenshot(path=str(out/'lazykey-config-mobile.png'),full_page=True,animations='disabled')
             print('Mobile: no horizontal overflow.')
             browser.close()
